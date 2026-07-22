@@ -17,7 +17,7 @@ type State struct {
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Println("No command provided")
+		fmt.Println("ERROR -> No command provided")
 		os.Exit(1)
 	}
 
@@ -28,7 +28,7 @@ func main() {
 	} else {
 		db, er := sql.Open("postgres", config.ConnectionString)
 		if er != nil {
-			fmt.Println(er.Error())
+			fmt.Println("ERROR ->", er.Error())
 			os.Exit(1)
 		}
 
@@ -38,6 +38,7 @@ func main() {
 		commands := Commands{
 			commands: make(map[string]func(*State, Command) error),
 		}
+
 		commands.register("login", loginAction)
 
 		commands.register("register", registerAction)
@@ -46,9 +47,26 @@ func main() {
 
 		commands.register("users", usersAction)
 
-		er = commands.run(&state, Command{name: os.Args[1], arguments: os.Args[2:]})
+		commands.register("agg", aggAction)
+
+		commands.register("addfeed", middlewareLoggedIn(addFeedAction))
+
+		commands.register("feeds", feedsAction)
+
+		commands.register("follow", middlewareLoggedIn(followAction))
+
+		commands.register("unfollow", middlewareLoggedIn(unfollowAction))
+
+		commands.register("following", middlewareLoggedIn(followingAction))
+
+		er = commands.run(&state, Command{
+			name:      os.Args[1],
+			arguments: os.Args[2:],
+		},
+		)
+
 		if er != nil {
-			fmt.Println(er.Error())
+			fmt.Println("ERROR ->", er.Error())
 			os.Exit(1)
 		}
 	}

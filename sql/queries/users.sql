@@ -9,7 +9,7 @@ values (
 returning *;
 
 -- name: GetUser :one
-select * from users where name = $1;
+select * from users where name = $1 limit 1;
 
 -- name: Reset :exec
 delete from users;

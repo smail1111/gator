@@ -22,11 +22,14 @@ func ReadConfig() (Config, error) {
 		print(er.Error())
 		return Config{}, er
 	}
+
 	config := Config{}
+
 	er = json.Unmarshal(bytes, &config)
 	if er != nil {
 		return Config{}, er
 	}
+
 	return config, nil
 }
 
@@ -45,5 +48,6 @@ func (c Config) SetUserConfig(username string) error {
 	if er != nil {
 		return er
 	}
+
 	return nil
 }
