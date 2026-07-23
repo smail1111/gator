@@ -24,5 +24,4 @@ select feeds.name as feed_name, users.name as username
 from feed_follows
 join users on users.id = feed_follows.user_id
 join feeds on feeds.id = feed_follows.feed_id
-where users.name = $1
-group by feed_name, username;
+where users.name = $1;

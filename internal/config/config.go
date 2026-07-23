@@ -38,11 +38,7 @@ func (c Config) SetUserConfig(username string) error {
 
 	er := os.WriteFile(
 		home_path+"/.gatorconfig.json",
-		fmt.Appendf([]byte{}, `{
-	"db_url": "%s", 
-	"current_user_name": "%s",
-	"connection_string": "postgres://postgres:postgres@localhost:5432/gator?sslmode=disable"
-}`, c.DbURL, c.CurrentUserName),
+		fmt.Appendf([]byte{}, `{"current_user_name": "%s", "connection_string": "postgres://postgres:postgres@localhost:5432/gator?sslmode=disable"}`, c.CurrentUserName),
 		0)
 
 	if er != nil {

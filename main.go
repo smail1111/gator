@@ -59,6 +59,8 @@ func main() {
 
 		commands.register("following", middlewareLoggedIn(followingAction))
 
+		commands.register("browse", middlewareLoggedIn(browseAction))
+
 		er = commands.run(&state, Command{
 			name:      os.Args[1],
 			arguments: os.Args[2:],

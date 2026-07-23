@@ -7,6 +7,7 @@ package database
 
 import (
 	"context"
+	"database/sql"
 )
 
 const createFeed = `-- name: CreateFeed :one
@@ -17,7 +18,7 @@ values (
     $3,
     $4
 )
-returning id, name, url, user_id
+returning id, name, url, user_id, last_fetched_at, updated_at
 `
 
 type CreateFeedParams struct {
@@ -40,12 +41,14 @@ func (q *Queries) CreateFeed(ctx context.Context, arg CreateFeedParams) (Feed, e
 		&i.Name,
 		&i.Url,
 		&i.UserID,
+		&i.LastFetchedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
 
 const getFeed = `-- name: GetFeed :one
-select id, name, url, user_id from feeds where url = $1 limit 1
+select id, name, url, user_id, last_fetched_at, updated_at from feeds where url = $1 limit 1
 `
 
 func (q *Queries) GetFeed(ctx context.Context, url string) (Feed, error) {
@@ -56,14 +59,15 @@ func (q *Queries) GetFeed(ctx context.Context, url string) (Feed, error) {
 		&i.Name,
 		&i.Url,
 		&i.UserID,
+		&i.LastFetchedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
 
 const getFeeds = `-- name: GetFeeds :many
 select feeds.name, feeds.url, users.name as username from feeds 
-join users on feeds.user_id = users.id 
-group by feeds.name, feeds.url, users.name
+join users on feeds.user_id = users.id
 `
 
 type GetFeedsRow struct {
@@ -93,4 +97,47 @@ func (q *Queries) GetFeeds(ctx context.Context) ([]GetFeedsRow, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const getNextFeedToFetch = `-- name: GetNextFeedToFetch :one
+select id, name, url, user_id, last_fetched_at, updated_at from feeds order by last_fetched_at nulls first limit 1
+`
+
+func (q *Queries) GetNextFeedToFetch(ctx context.Context) (Feed, error) {
+	row := q.db.QueryRowContext(ctx, getNextFeedToFetch)
+	var i Feed
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Url,
+		&i.UserID,
+		&i.LastFetchedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const markFeedFetched = `-- name: MarkFeedFetched :one
+update feeds
+set last_fetched_at = $1, updated_at = $1 where id = $2
+returning id, name, url, user_id, last_fetched_at, updated_at
+`
+
+type MarkFeedFetchedParams struct {
+	LastFetchedAt sql.NullTime
+	ID            int32
+}
+
+func (q *Queries) MarkFeedFetched(ctx context.Context, arg MarkFeedFetchedParams) (Feed, error) {
+	row := q.db.QueryRowContext(ctx, markFeedFetched, arg.LastFetchedAt, arg.ID)
+	var i Feed
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Url,
+		&i.UserID,
+		&i.LastFetchedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }

@@ -88,7 +88,6 @@ from feed_follows
 join users on users.id = feed_follows.user_id
 join feeds on feeds.id = feed_follows.feed_id
 where users.name = $1
-group by feed_name, username
 `
 
 type GetFeedFollowsForUserRow struct {

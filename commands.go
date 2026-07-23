@@ -3,9 +3,11 @@ package main
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/smail1111/gator/internal"
 	"github.com/smail1111/gator/internal/database"
 )
 
@@ -100,13 +102,32 @@ func resetAction(state *State, _ Command) error {
 	return nil
 }
 
-func aggAction(state *State, _ Command) error {
-	return nil
+func aggAction(state *State, command Command) error {
+	if len(command.arguments) == 0 {
+		return fmt.Errorf("No Aggregation Interval Provided")
+	}
+
+	interval, er := time.ParseDuration(command.arguments[0])
+	if er != nil {
+		return er
+	}
+
+	ticker := time.NewTicker(interval)
+	for ; ; <-ticker.C {
+		er = scrapeFeeds(state)
+		if er != nil {
+			return er
+		}
+	}
 }
 
 func addFeedAction(state *State, command Command, user database.User) error {
 	if len(command.arguments) < 2 {
 		return fmt.Errorf("Name And Url Not Provided")
+	}
+
+	if _, er := internal.FetchFeed(context.Background(), command.arguments[1]); er != nil {
+		return fmt.Errorf("Url Is Invalid")
 	}
 
 	dbfeed, er := state.db.CreateFeed(context.Background(), database.CreateFeedParams{
@@ -144,6 +165,10 @@ func feedsAction(state *State, _ Command) error {
 }
 
 func followAction(state *State, command Command, user database.User) error {
+	if len(command.arguments) == 0 {
+		return fmt.Errorf("No Feed URL Provided")
+	}
+
 	feed, er := state.db.GetFeed(context.Background(), command.arguments[0])
 	if er != nil {
 		return er
@@ -187,6 +212,7 @@ func followingAction(state *State, _ Command, user database.User) error {
 
 	for _, follow := range following {
 		fmt.Println("-", follow.FeedName)
+
 	}
 
 	return nil
@@ -205,5 +231,39 @@ func usersAction(state *State, _ Command) error {
 			fmt.Printf("* %s\n", name)
 		}
 	}
+
+	return nil
+}
+
+func browseAction(state *State, command Command, user database.User) error {
+	var limit int
+	if len(command.arguments) == 0 {
+		limit = 2
+	} else {
+		i, er := strconv.Atoi(command.arguments[0])
+		if er != nil {
+			return er
+		}
+		limit = i
+	}
+
+	posts, er := state.db.GetPostsForUser(context.Background(), database.GetPostsForUserParams{
+		Name:  user.Name,
+		Limit: int32(limit),
+	})
+	if er != nil {
+		return er
+	}
+
+	fmt.Println("Posts ->")
+
+	for _, post := range posts {
+		fmt.Println()
+		fmt.Println("Title ->", post.Title)
+		fmt.Println("Description ->", post.Description)
+		fmt.Println("Link ->", post.Url)
+		fmt.Println("Published On ->", post.PublishedAt)
+	}
+
 	return nil
 }
